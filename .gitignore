@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env
+*.db
+*.sqlite3
+generated_output/generations/*.json
+generated_output/index.json
+!generated_output/generations/.gitkeep
+.DS_Store
