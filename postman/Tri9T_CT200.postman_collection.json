@@ -1,0 +1,339 @@
+{
+  "info": {
+    "_postman_id": "2ab07050-f843-4c85-ae4a-ct2000000001",
+    "name": "Tri9T CT-200 End-to-End",
+    "description": "Run in order. Select the demo PDF files manually in Postman if the relative paths are not resolved. The collection demonstrates v1 generation followed by v2 staleness.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "document_id",
+      "value": ""
+    },
+    {
+      "key": "node_id",
+      "value": ""
+    },
+    {
+      "key": "selection_id",
+      "value": ""
+    },
+    {
+      "key": "generation_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 Ingest v1",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/documents/ingest",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "documents",
+            "ingest"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "document_name",
+              "value": "CardioTrack CT-200 Manual",
+              "type": "text"
+            },
+            {
+              "key": "version_label",
+              "value": "v1",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "data/demo_ct200_manual_v1.pdf"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('created', () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('document_id', data.document.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Find pressure node",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/documents/{{document_id}}/search?q=Cuff%20Pressure%20Limits&version=v1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "documents",
+            "{{document_id}}",
+            "search?q=Cuff%20Pressure%20Limits&version=v1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('found node', () => pm.expect(pm.response.json().length).to.be.above(0));",
+              "pm.collectionVariables.set('node_id', pm.response.json()[0].id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Create pinned selection",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/selections",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "selections"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Pressure safety tests\",\n  \"node_ids\": [\n    \"{{node_id}}\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('selection created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('selection_id', pm.response.json().id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Generate QA cases",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/selections/{{selection_id}}/generate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "selections",
+            "{{selection_id}}",
+            "generate"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"force_regenerate\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('generated', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('generation_id', pm.response.json().generation_id);",
+              "pm.test('not stale before v2', () => pm.expect(pm.response.json().stale).to.eql(false));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Ingest v2",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/documents/ingest",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "documents",
+            "ingest"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "document_name",
+              "value": "CardioTrack CT-200 Manual",
+              "type": "text"
+            },
+            {
+              "key": "version_label",
+              "value": "v2",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "data/demo_ct200_manual_v2.pdf"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('v2 created', () => pm.response.to.have.status(201));",
+              "pm.test('logical nodes matched', () => pm.expect(pm.response.json().matched_logical_nodes).to.be.above(0));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Retrieve old generation after v2",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/generations/{{generation_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "generations",
+            "{{generation_id}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('retrieved', () => pm.response.to.have.status(200));",
+              "pm.test('now stale', () => pm.expect(pm.response.json().stale).to.eql(true));",
+              "pm.test('changed source visible', () => pm.expect(pm.response.json().staleness[0].status).to.eql('changed'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Compare original node to v2",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/nodes/{{node_id}}/changes?compare_to=v2",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "nodes",
+            "{{node_id}}",
+            "changes?compare_to=v2"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('changed', () => pm.expect(pm.response.json().changed).to.eql(true));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}
